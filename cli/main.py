@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from importlib.metadata import PackageNotFoundError, version as dist_version
 from pathlib import Path
 
 if __name__ == "__main__":
@@ -14,8 +15,21 @@ from cli.dispatch import dispatch_command
 from cli.shell import CLI
 
 
+def _package_version() -> str:
+    version_file = Path(__file__).resolve().parents[1] / "VERSION"
+    if version_file.is_file():
+        text = version_file.read_text(encoding="utf-8").strip()
+        if text:
+            return text
+    try:
+        return dist_version("iterun")
+    except PackageNotFoundError:
+        return "0.1.13"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
+        prog="iterun",
         description="ITERUN: DSL-based intent execution system",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
@@ -70,6 +84,12 @@ Examples:
         help="Regenerate+redeploy attempts when --verify fails",
     )
     parser.add_argument(
+        "-V",
+        "--version",
+        action="version",
+        version=f"%(prog)s {_package_version()}",
+    )
+    parser.add_argument(
         "--runtime",
         choices=["docker", "pactown"],
         default=None,
@@ -78,14 +98,14 @@ Examples:
     return parser
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = build_parser()
+    args = parser.parse_args(argv)
     try:
         from .autoupdate import check_for_updates
         check_for_updates("iterun")
     except Exception:
         pass
-    parser = build_parser()
-    args = parser.parse_args()
 
     if args.runtime:
         import os
